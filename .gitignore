@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+bist_cache.json
+.env
