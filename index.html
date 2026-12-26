@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MCF BIST Karar Paneli</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root {
+        --bg: #0b1218;
+        --card: #121d26;
+        --border: #1f3242;
+        --teal: #14b8a6;
+        --orange: #f97316;
+      }
+      body {
+        background: var(--bg);
+        color: #e6eef5;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      .panel {
+        background: var(--card);
+        border: 1px solid var(--border);
+      }
+      .btn-teal {
+        background: var(--teal);
+        color: #061317;
+      }
+      .btn-teal:hover {
+        background: #2dd4bf;
+      }
+      .btn-orange {
+        background: var(--orange);
+        color: #160b04;
+      }
+      .btn-orange:hover {
+        background: #fb923c;
+      }
+    </style>
+  </head>
+  <body class="min-h-screen p-4 md:p-6">
+    <!-- Yukleme Katmani -->
+    <div
+      id="loadingOverlay"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm"
+    >
+      <div
+        class="panel rounded-2xl p-6 w-80 text-center space-y-3 border-teal-500/40"
+      >
+        <div
+          class="w-12 h-12 mx-auto rounded-full border-4 border-slate-700 border-t-teal-400 animate-spin"
+        ></div>
+        <div id="loadingTitle" class="font-bold text-base text-teal-300">
+          Taranıyor...
+        </div>
+        <p id="loadingSub" class="text-xs text-slate-400">
+          XU100 ve hisse verileri işleniyor
+        </p>
+        <div id="loadingTimer" class="text-xs font-mono text-orange-300">
+          0.0 sn
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto space-y-5">
+      <!-- Ust Bar -->
+      <header
+        class="panel rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4"
+      >
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-teal-400"></span>
+            <h1 class="text-xl md:text-2xl font-bold tracking-tight">
+              BIST Yapay Zeka Karar Paneli
+            </h1>
+          </div>
+          <p id="metaInfo" class="text-xs text-slate-400 mt-1">
+            API bekleniyor...
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btnTara"
+            type="button"
+            class="btn-teal font-semibold px-4 py-2 rounded-xl text-sm transition"
+          >
+            Taramayi Baslat
+          </button>
+          <button
+            id="btnYenile"
+            type="button"
+            class="panel hover:border-teal-400 px-4 py-2 rounded-xl text-sm transition"
+          >
+            Veriyi Yenile
+          </button>
+          <button
+            id="btnCsv"
+            type="button"
+            class="btn-orange font-semibold px-4 py-2 rounded-xl text-sm transition"
+          >
+            CSV Indir
+          </button>
+        </div>
+      </header>
+
+      <!-- Parametre Bar -->
+      <section
+        class="panel rounded-2xl p-4 grid grid-cols-2 md:grid-cols-5 gap-3 items-end"
+      >
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Butce (TL)</label>
+          <input
+            id="inpButce"
+            type="number"
+            value="100000"
+            step="5000"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1">Max Risk (%)</label>
+          <input
+            id="inpRisk"
+            type="number"
+            value="1.5"
+            step="0.25"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1"
+            >Min AI Olasilik (%)</label
+          >
+          <input
+            id="inpMinOlasilik"
+            type="number"
+            value="60"
+            step="5"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label class="text-xs text-slate-400 block mb-1"
+            >Hedef Getiri (%)</label
+          >
+          <input
+            id="inpHedef"
+            type="number"
+            value="8"
+            step="1"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm"
+          />
+        </div>
+        <label
+          class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm cursor-pointer"
+        >
+          <input
+            id="chkTumPiyasa"
+            type="checkbox"
+            class="accent-teal-400 w-4 h-4"
+          />
+          <span>Tum Piyasa (XU100 yoksay)</span>
+        </label>
+      </section>
+
+      <!-- En Mantikli Yatirim + Secili Hisse Risk Detayi -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div
+          id="heroCard"
+          class="panel rounded-2xl p-5 lg:col-span-1 flex flex-col justify-between border-teal-500/40"
+        >
+          <div>
+            <span
+              class="text-xs uppercase tracking-wider text-teal-400 font-semibold"
+              >Bugunun En Mantikli Yatirimi</span
+            >
+            <h2 id="heroHisse" class="text-3xl font-extrabold mt-2">-</h2>
+            <p id="heroKarar" class="text-sm text-slate-300 mt-1">
+              Taranıyor...
+            </p>
+          </div>
+          <div
+            id="heroMetrik"
+            class="grid grid-cols-2 gap-3 mt-5 text-sm"
+          ></div>
+        </div>
+
+        <div
+          id="detailCard"
+          class="panel rounded-2xl p-5 lg:col-span-2 space-y-4"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span
+                class="text-xs uppercase tracking-wider text-orange-400 font-semibold"
+                >Secili Hisse Risk Simulasyonu</span
+              >
+              <h2 id="detBaslik" class="text-2xl font-bold mt-1">
+                Bir hisseye tikla
+              </h2>
+            </div>
+            <span
+              id="detRozet"
+              class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300"
+              >-</span
+            >
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3" id="detKpi"></div>
+
+          <div>
+            <div class="flex justify-between text-xs text-slate-400 mb-1">
+              <span>Gerceklesen Risk / Hedeflenen Risk Siniri</span>
+              <span id="riskBarText">-</span>
+            </div>
+            <div
+              class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-700"
+            >
+              <div
+                id="riskBar"
+                class="h-full bg-teal-400 transition-all duration-300"
+                style="width: 0%"
+              ></div>
+            </div>
+          </div>
+
+          <p
+            id="detYorum"
+            class="text-sm text-slate-300 bg-slate-900/70 border border-slate-800 rounded-xl p-3"
+          >
+            Hisse butonlarina bastiginda o hisseye ozel lot, butce payi, stop
+            mesafesi ve olasi zarar tutari burada gorunur.
+          </p>
+
+          <!-- Aktif AL / SAT ve Banka Yonlendirme -->
+          <div
+            class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 space-y-3"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span
+                class="text-xs font-semibold uppercase tracking-wider text-teal-300"
+                >Emir Taslagi &amp; Yonlendirme</span
+              >
+              <div class="flex items-center gap-2 text-xs">
+                <label class="text-slate-400">Banka / Kurum:</label>
+                <select
+                  id="selBanka"
+                  class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100"
+                >
+                  <option value="isyatirim">Is Yatirim / Is Bankasi</option>
+                  <option value="garanti">Garanti BBVA Yatirim</option>
+                  <option value="akbank">Akbank Yatirim</option>
+                  <option value="yapikredi">Yapi Kredi Yatirim</option>
+                  <option value="ziraat">Ziraat Yatirim</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+              <div>
+                <label class="text-slate-400 block mb-1">Islem Lot</label>
+                <input
+                  id="inpEmirLot"
+                  type="number"
+                  min="1"
+                  step="1"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label class="text-slate-400 block mb-1">Fiyat (TL)</label>
+                <input
+                  id="inpEmirFiyat"
+                  type="number"
+                  step="0.01"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5"
+                />
+              </div>
+              <div class="col-span-2 sm:col-span-1 flex items-end">
+                <div
+                  id="emirTutarOnizleme"
+                  class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-slate-300"
+                >
+                  Tutar: -
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="btnAl"
+                type="button"
+                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-xl text-sm transition"
+              >
+                AL Taslagi Kaydet
+              </button>
+              <button
+                id="btnSat"
+                type="button"
+                class="bg-rose-500 hover:bg-rose-400 text-white font-bold px-4 py-2 rounded-xl text-sm transition"
+              >
+                SAT Taslagi Kaydet
+              </button>
+              <a
+                id="btnBankaGit"
+                href="https://www.isyatirim.com.tr"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-orange font-semibold px-4 py-2 rounded-xl text-sm transition inline-flex items-center gap-1.5"
+              >
+                Banka Sayfasina Git
+              </a>
+            </div>
+
+            <div id="emirDurum" class="text-xs text-slate-400"></div>
+
+            <div
+              id="alSatAksiyonPaneli"
+              class="hidden bg-slate-950 border border-teal-500/40 rounded-xl p-3.5 space-y-2.5 text-xs"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span id="aksiyonBaslik" class="font-bold text-teal-300"></span>
+                <button
+                  id="btnAksiyonKapat"
+                  type="button"
+                  class="text-slate-400 hover:text-slate-200"
+                >
+                  Kapat
+                </button>
+              </div>
+              <div id="aksiyonOzet" class="text-slate-200 leading-relaxed"></div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  id="btnAksiyonKopyala"
+                  type="button"
+                  class="bg-slate-800 hover:bg-slate-700 text-slate-100 px-3 py-1.5 rounded-lg font-medium"
+                >
+                  Emir Metnini Kopyala
+                </button>
+                <a
+                  id="btnAksiyonBankaAc"
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3.5 py-1.5 rounded-lg"
+                >
+                  Banka Ekranini Ac
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Filtre Butonlari -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          data-filter="HEPSI"
+          type="button"
+          class="flt-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-teal-500 text-slate-950"
+        >
+          Tum Hisseler
+        </button>
+        <button
+          data-filter="AL"
+          type="button"
+          class="flt-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold panel hover:border-teal-400"
+        >
+          AL
+        </button>
+        <button
+          data-filter="IZLE"
+          type="button"
+          class="flt-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold panel hover:border-orange-400"
+        >
+          IZLE
+        </button>
+        <button
+          data-filter="PAS GEC"
+          type="button"
+          class="flt-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold panel hover:border-slate-400"
+        >
+          PAS GEC
+        </button>
+      </div>
+
+      <!-- Tiklanabilir Hisse Kartlari -->
+      <section
+        id="hisseGrid"
+        class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"
+      ></section>
+
+      <!-- Yerel Emir Gecmisi -->
+      <section class="panel rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-slate-200">
+            Kayitli Emir Taslaklari (Yerel)
+          </h3>
+          <button
+            id="btnGecmisTemizle"
+            type="button"
+            class="text-xs text-slate-400 hover:text-rose-300"
+          >
+            Gecmisi Temizle
+          </button>
+        </div>
+        <div id="emirGecmisiListesi" class="text-xs text-slate-400 space-y-1.5">
+          Henuz kayitli taslak yok.
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const API = "http://127.0.0.1:5050/api/tarama";
+      const EMIR_KEY = "mcf_bist_emirler";
+      const BANKA_URLS = {
+        isyatirim: "https://www.isyatirim.com.tr",
+        garanti: "https://www.garantibbvayatirim.com.tr",
+        akbank: "https://www.akbank.com",
+        yapikredi: "https://www.yapikrediyatirim.com.tr",
+        ziraat: "https://www.ziraatyatirim.com.tr",
+      };
+
+      let sonVeri = null;
+      let aktifFiltre = "HEPSI";
+      let seciliHisse = null;
+      let sonEmirMetni = "";
+      let overlayInterval = null;
+
+      function loadingAc(baslik, alt) {
+        const el = document.getElementById("loadingOverlay");
+        document.getElementById("loadingTitle").textContent = baslik;
+        document.getElementById("loadingSub").textContent = alt;
+        const start = performance.now();
+        document.getElementById("loadingTimer").textContent = "0.0 sn";
+        el.classList.remove("hidden");
+        el.classList.add("flex");
+        clearInterval(overlayInterval);
+        overlayInterval = setInterval(() => {
+          document.getElementById("loadingTimer").textContent =
+            `${((performance.now() - start) / 1000).toFixed(1)} sn`;
+        }, 100);
+      }
+
+      function loadingKapat() {
+        clearInterval(overlayInterval);
+        const el = document.getElementById("loadingOverlay");
+        el.classList.add("hidden");
+        el.classList.remove("flex");
+      }
+
+      function rozetSinifi(karar) {
+        if (karar === "AL")
+          return "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        if (karar === "IZLE")
+          return "bg-orange-500/20 text-orange-300 border border-orange-500/40";
+        return "bg-slate-800 text-slate-400 border border-slate-700";
+      }
+
+      function bankaLinkiniGuncelle() {
+        const sec = document.getElementById("selBanka");
+        const link = document.getElementById("btnBankaGit");
+        link.href = BANKA_URLS[sec.value] || BANKA_URLS.isyatirim;
+        link.textContent = `${sec.selectedOptions[0].text} Sayfasina Git`;
+      }
+
+      function emirOzetiGuncelle() {
+        const lot = Math.max(
+          0,
+          parseInt(document.getElementById("inpEmirLot").value || "0", 10),
+        );
+        const fiyat = Math.max(
+          0,
+          parseFloat(
+            (document.getElementById("inpEmirFiyat").value || "0").replace(
+              ",",
+              ".",
+            ),
+          ),
+        );
+        const tutar = lot * fiyat;
+        document.getElementById("emirTutarOnizleme").textContent =
+          `Tutar: ${tutar.toLocaleString("tr-TR", { maximumFractionDigits: 0 })} TL`;
+      }
+
+      function emirGecmisiniRenderle() {
+        const kutu = document.getElementById("emirGecmisiListesi");
+        const gecmis = JSON.parse(localStorage.getItem(EMIR_KEY) || "[]");
+        if (!gecmis.length) {
+          kutu.textContent = "Henuz kayitli taslak yok.";
+          return;
+        }
+        kutu.innerHTML = gecmis
+          .slice(0, 10)
+          .map((k) => {
+            const renk =
+              k.yon === "AL" ? "text-emerald-400" : "text-rose-400";
+            const saat = new Date(k.tarih).toLocaleString("tr-TR");
+            return `<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2">
+              <span><strong class="${renk}">${k.yon}</strong> <strong>${k.hisse}</strong> · ${k.lot} lot @ ${k.fiyat} TL (${Number(k.tutar).toLocaleString("tr-TR")} TL)</span>
+              <span class="text-slate-500">${k.banka} · ${saat}</span>
+            </div>`;
+          })
+          .join("");
+      }
+
+      function emirAksiyonPaneliniGoster(kayit) {
+        const panel = document.getElementById("alSatAksiyonPaneli");
+        const baslik = document.getElementById("aksiyonBaslik");
+        const metin = document.getElementById("aksiyonOzet");
+        const bankaLink = document.getElementById("btnAksiyonBankaAc");
+        const seciliBanka = document.getElementById("selBanka");
+
+        const bankaAdi = seciliBanka.selectedOptions[0].text;
+        const bankaUrl = BANKA_URLS[kayit.banka] || BANKA_URLS.isyatirim;
+
+        baslik.textContent = `${kayit.yon} Emir Hazir — ${kayit.hisse}`;
+        baslik.className =
+          kayit.yon === "AL"
+            ? "font-bold text-emerald-400"
+            : "font-bold text-rose-400";
+
+        metin.innerHTML =
+          `Lot: <strong>${kayit.lot}</strong> | Fiyat: <strong>${kayit.fiyat} TL</strong> | ` +
+          `Tahmini Tutar: <strong>${kayit.tutar.toLocaleString("tr-TR")} TL</strong><br>` +
+          `Stop: <strong>${kayit.stop} TL</strong> | Hedef: <strong>${kayit.hedef} TL</strong> | Kurum: <strong>${bankaAdi}</strong>`;
+
+        bankaLink.href = bankaUrl;
+        bankaLink.textContent = `${bankaAdi} Ekranini Ac`;
+        panel.classList.remove("hidden");
+      }
+
+      async function emirKaydet(yon) {
+        const durum = document.getElementById("emirDurum");
+        if (!seciliHisse) {
+          durum.textContent = "Once bir hisse sec.";
+          return;
+        }
+        const lot = parseInt(
+          document.getElementById("inpEmirLot").value || "0",
+          10,
+        );
+        const fiyat = parseFloat(
+          (document.getElementById("inpEmirFiyat").value || "0").replace(
+            ",",
+            ".",
+          ),
+        );
+        if (lot <= 0 || fiyat <= 0) {
+          durum.textContent = "Gecerli bir lot ve fiyat gir.";
+          return;
+        }
+
+        const kayit = {
+          tarih: new Date().toISOString(),
+          hisse: seciliHisse.hisse,
+          yon,
+          lot,
+          fiyat,
+          tutar: Math.round(lot * fiyat),
+          stop: seciliHisse.stop,
+          hedef: seciliHisse.hedef,
+          banka: document.getElementById("selBanka").value,
+        };
+
+        const gecmis = JSON.parse(localStorage.getItem(EMIR_KEY) || "[]");
+        gecmis.unshift(kayit);
+        localStorage.setItem(EMIR_KEY, JSON.stringify(gecmis.slice(0, 100)));
+        emirGecmisiniRenderle();
+
+        const ozet = `${kayit.yon} ${kayit.hisse} | Lot: ${lot} | Fiyat: ${fiyat} TL | Stop: ${kayit.stop} | Hedef: ${kayit.hedef}`;
+        sonEmirMetni = ozet;
+
+        try {
+          await navigator.clipboard.writeText(ozet);
+          durum.textContent = `Kaydedildi ve panoya kopyalandi: ${ozet}`;
+        } catch {
+          durum.textContent = `Kaydedildi: ${ozet}`;
+        }
+
+        emirAksiyonPaneliniGoster(kayit);
+      }
+
+      function detayGoster(h) {
+        seciliHisse = h;
+        document.getElementById("detBaslik").textContent =
+          `${h.hisse} — ${h.fiyat.toFixed(2)} TL`;
+        const rozet = document.getElementById("detRozet");
+        rozet.textContent = `${h.karar} | Skor ${h.skor}`;
+        rozet.className = `px-3 py-1 rounded-full text-xs font-bold ${rozetSinifi(h.karar)}`;
+
+        document.getElementById("detKpi").innerHTML = `
+          <div class="bg-slate-900 rounded-xl p-3 border border-slate-800">
+            <div class="text-xs text-slate-400">Onerilen Lot</div>
+            <div class="text-lg font-bold text-teal-300">${h.lot} (${h.tutar_tl.toLocaleString("tr-TR")} TL)</div>
+          </div>
+          <div class="bg-slate-900 rounded-xl p-3 border border-slate-800">
+            <div class="text-xs text-slate-400">Gercek Risk Orani</div>
+            <div class="text-lg font-bold text-orange-300">%${h.gercek_risk_yuzde}</div>
+          </div>
+          <div class="bg-slate-900 rounded-xl p-3 border border-slate-800">
+            <div class="text-xs text-slate-400">Stop Zarari</div>
+            <div class="text-lg font-bold text-rose-300">-${h.gercek_zarar_tl.toLocaleString("tr-TR")} TL</div>
+          </div>
+          <div class="bg-slate-900 rounded-xl p-3 border border-slate-800">
+            <div class="text-xs text-slate-400">Hedef / Stop</div>
+            <div class="text-sm font-bold mt-1">${h.hedef.toFixed(2)} / ${h.stop.toFixed(2)}</div>
+          </div>
+        `;
+
+        const maxRisk = sonVeri?.risk_hedef_yuzde || 1.5;
+        const oran = Math.min(100, (h.gercek_risk_yuzde / maxRisk) * 100);
+        const bar = document.getElementById("riskBar");
+        bar.style.width = `${oran}%`;
+        bar.className = `h-full transition-all duration-300 ${oran > 100 ? "bg-rose-500" : "bg-teal-400"}`;
+        document.getElementById("riskBarText").textContent =
+          `%${h.gercek_risk_yuzde} / %${maxRisk} (Butce Payi: %${h.butce_pay_yuzde})`;
+
+        const rejimNot =
+          !sonVeri?.xu_trend && !document.getElementById("chkTumPiyasa").checked
+            ? "XU100 SMA50 altinda oldugu icin sistem temkinli duruyor. "
+            : "";
+        document.getElementById("detYorum").textContent =
+          `${rejimNot}${h.hisse} icin AI olasiligi %${h.ai_olasilik}, RSI ${h.rsi}, hacim orani ${h.hacim_oran}x. ` +
+          `Bu pozisyonda stop calisirsa yaklasik ${h.gercek_zarar_tl.toLocaleString("tr-TR")} TL zarar, hedefe giderse +${h.beklenen_kazanc_tl.toLocaleString("tr-TR")} TL potansiyel kazanc gorunuyor.`;
+
+        document.getElementById("inpEmirLot").value = h.lot > 0 ? h.lot : 1;
+        document.getElementById("inpEmirFiyat").value = h.fiyat.toFixed(2);
+        emirOzetiGuncelle();
+      }
+
+      function renderGrid() {
+        if (!sonVeri) return;
+        const grid = document.getElementById("hisseGrid");
+        const liste = sonVeri.hisseler.filter(
+          (h) => aktifFiltre === "HEPSI" || h.karar === aktifFiltre,
+        );
+
+        grid.innerHTML = liste
+          .map((h) => {
+            const aktif = seciliHisse && seciliHisse.hisse === h.hisse;
+            return `
+              <button type="button" data-hisse="${h.hisse}" class="hisse-kart text-left panel rounded-xl p-3.5 transition hover:border-teal-400 ${aktif ? "ring-2 ring-teal-400" : ""}">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="font-bold text-sm">${h.hisse}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${rozetSinifi(h.karar)}">${h.karar}</span>
+                </div>
+                <div class="text-lg font-extrabold mt-2">${h.fiyat.toFixed(2)} <span class="text-xs font-normal text-slate-400">TL</span></div>
+                <div class="text-xs text-slate-400 mt-1 flex justify-between">
+                  <span>AI %${h.ai_olasilik}</span>
+                  <span>Risk %${h.gercek_risk_yuzde}</span>
+                </div>
+              </button>
+            `;
+          })
+          .join("");
+
+        grid.querySelectorAll(".hisse-kart").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const sec = sonVeri.hisseler.find(
+              (x) => x.hisse === btn.dataset.hisse,
+            );
+            if (sec) {
+              detayGoster(sec);
+              renderGrid();
+            }
+          });
+        });
+      }
+
+      async function tara(yenile = false) {
+        loadingAc(
+          yenile ? "Veri Yenileniyor..." : "Taranıyor...",
+          yenile
+            ? "yfinance verileri cekiliyor ve model guncelleniyor"
+            : "XU100 ve hisse verileri isleniyor",
+        );
+
+        const params = new URLSearchParams({
+          butce: document.getElementById("inpButce").value || 100000,
+          risk: (
+            parseFloat(document.getElementById("inpRisk").value || 1.5) / 100
+          ).toString(),
+          min_olasilik: document.getElementById("inpMinOlasilik").value || 60,
+          hedef: (
+            parseFloat(document.getElementById("inpHedef").value || 8) / 100
+          ).toString(),
+          tum_piyasa: document.getElementById("chkTumPiyasa").checked
+            ? "1"
+            : "0",
+          yenile: yenile ? "1" : "0",
+        });
+
+        try {
+          const res = await fetch(`${API}?${params.toString()}`);
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            throw new Error(data.error || `HTTP ${res.status}`);
+          }
+          sonVeri = data;
+
+          document.getElementById("metaInfo").textContent =
+            `Guncelleme: ${sonVeri.updated_at} | XU100 SMA50: ${sonVeri.xu_trend ? "YUKARI" : "ZAYIF"} (${sonVeri.xu_fark_sma50}%)`;
+
+          const top = sonVeri.en_mantikli;
+          if (top) {
+            document.getElementById("heroHisse").textContent = top.hisse;
+            document.getElementById("heroKarar").textContent =
+              `Karar: ${top.karar} · Skor ${top.skor} · AI %${top.ai_olasilik}`;
+            document.getElementById("heroMetrik").innerHTML = `
+              <div class="bg-slate-900 rounded-xl p-2.5"><div class="text-xs text-slate-400">Lot / Tutar</div><div class="font-bold">${top.lot} · ${top.tutar_tl.toLocaleString("tr-TR")} TL</div></div>
+              <div class="bg-slate-900 rounded-xl p-2.5"><div class="text-xs text-slate-400">Risk Orani</div><div class="font-bold text-orange-300">%${top.gercek_risk_yuzde}</div></div>
+            `;
+            detayGoster(top);
+          }
+          renderGrid();
+        } catch (err) {
+          document.getElementById("metaInfo").textContent =
+            `Hata: ${err.message}`;
+          document.getElementById("emirDurum").textContent =
+            `API baglanti hatasi: ${err.message}`;
+        } finally {
+          loadingKapat();
+        }
+      }
+
+      document
+        .getElementById("btnTara")
+        .addEventListener("click", () => tara(false));
+      document
+        .getElementById("btnYenile")
+        .addEventListener("click", () => tara(true));
+
+      document.getElementById("btnCsv").addEventListener("click", () => {
+        if (!sonVeri?.hisseler?.length) return;
+        const cols = Object.keys(sonVeri.hisseler[0]);
+        const lines = [
+          cols.join(","),
+          ...sonVeri.hisseler.map((r) => cols.map((c) => r[c]).join(",")),
+        ];
+        const blob = new Blob([lines.join("\n")], {
+          type: "text/csv;charset=utf-8;",
+        });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `bist_karar_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+      });
+
+      document.querySelectorAll(".flt-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          aktifFiltre = b.dataset.filter;
+          document
+            .querySelectorAll(".flt-btn")
+            .forEach(
+              (x) =>
+                (x.className =
+                  "flt-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold panel hover:border-teal-400"),
+            );
+          b.className =
+            "flt-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-teal-500 text-slate-950";
+          renderGrid();
+        });
+      });
+
+      document
+        .getElementById("selBanka")
+        .addEventListener("change", bankaLinkiniGuncelle);
+      document
+        .getElementById("inpEmirLot")
+        .addEventListener("input", emirOzetiGuncelle);
+      document
+        .getElementById("inpEmirFiyat")
+        .addEventListener("input", emirOzetiGuncelle);
+      document
+        .getElementById("btnAl")
+        .addEventListener("click", () => emirKaydet("AL"));
+      document
+        .getElementById("btnSat")
+        .addEventListener("click", () => emirKaydet("SAT"));
+
+      document
+        .getElementById("btnAksiyonKopyala")
+        .addEventListener("click", async () => {
+          if (!sonEmirMetni) return;
+          try {
+            await navigator.clipboard.writeText(sonEmirMetni);
+            document.getElementById("emirDurum").textContent =
+              `Tekrar kopyalandi: ${sonEmirMetni}`;
+          } catch {
+            document.getElementById("emirDurum").textContent =
+              "Pano izni verilmedi.";
+          }
+        });
+
+      document
+        .getElementById("btnAksiyonKapat")
+        .addEventListener("click", () => {
+          document
+            .getElementById("alSatAksiyonPaneli")
+            .classList.add("hidden");
+        });
+
+      document
+        .getElementById("btnGecmisTemizle")
+        .addEventListener("click", () => {
+          localStorage.removeItem(EMIR_KEY);
+          emirGecmisiniRenderle();
+        });
+
+      bankaLinkiniGuncelle();
+      emirGecmisiniRenderle();
+      // tara(false);
+    </script>
+  </body>
+</html>
